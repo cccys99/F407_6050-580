@@ -33,6 +33,6 @@ f407_mpu6050\bmp5_hal.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr.h
 f407_mpu6050\bmp5_hal.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pwr_ex.h
 f407_mpu6050\bmp5_hal.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_spi.h
 f407_mpu6050\bmp5_hal.o: ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h
+f407_mpu6050\bmp5_hal.o: ../Inc/spi.h
 f407_mpu6050\bmp5_hal.o: ../Inc/bmp5_defs.h
 f407_mpu6050\bmp5_hal.o: D:\Keil_v5\ARM\ARMCC\Bin\..\include\math.h
-f407_mpu6050\bmp5_hal.o: ../Inc/spi.h
