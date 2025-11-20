@@ -36,7 +36,7 @@
 /* USER CODE BEGIN PTD */
 
 #define ACCEL_SENSITIVITY 16384.0f //对应 ±2g
-//#define GYRO_SENSITIVITY 131.0f //�?螺仪 ±2000 dps
+#define GYRO_SENSITIVITY  16.4f    // 对应 ±2000 dps (GYRO_CONFIG = 0x18)
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -51,29 +51,30 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+/* --- 手指 1 变量 --- */
 int16_t ax, ay, az;
 int16_t gx, gy, gz;
 float AccX_g, AccY_g, AccZ_g;
 float GyroX_dps, GyroY_dps, GyroZ_dps;
 
 /* --- 新增：MPU6050 (手指 2 @ I2C2) --- */
-  int16_t ax2, ay2, az2, gx2, gy2, gz2;
-  float AccX_g2, AccY_g2, AccZ_g2;
-  float GyroX_dps2, GyroY_dps2, GyroZ_dps2;
+int16_t ax2, ay2, az2, gx2, gy2, gz2;
+float AccX_g2, AccY_g2, AccZ_g2;
+float GyroX_dps2, GyroY_dps2, GyroZ_dps2;
 
 // 手指 1: 全部使用 hspi1
-Bmp5_Hal_Config_t cs1 = { .hspi = &hspi1, .cs_port = GPIOC, .cs_pin = GPIO_PIN_4 };
-Bmp5_Hal_Config_t cs2 = { .hspi = &hspi1, .cs_port = GPIOC, .cs_pin = GPIO_PIN_5 };
-Bmp5_Hal_Config_t cs3 = { .hspi = &hspi1, .cs_port = GPIOB, .cs_pin = GPIO_PIN_0 };
-Bmp5_Hal_Config_t cs4 = { .hspi = &hspi1, .cs_port = GPIOB, .cs_pin = GPIO_PIN_1 };
+Bmp5_Hal_Config_t cs1 = { .hspi = &hspi1, .cs_port = GPIOC, .cs_pin = SPI1_CS1_Pin };
+Bmp5_Hal_Config_t cs2 = { .hspi = &hspi1, .cs_port = GPIOC, .cs_pin = SPI1_CS2_Pin };
+Bmp5_Hal_Config_t cs3 = { .hspi = &hspi1, .cs_port = GPIOB, .cs_pin = SPI1_CS3_Pin };
+Bmp5_Hal_Config_t cs4 = { .hspi = &hspi1, .cs_port = GPIOB, .cs_pin = SPI1_CS4_Pin };
 
-// 手指 2: 全部使用 hspi2
-Bmp5_Hal_Config_t cs5 = { .hspi = &hspi2, .cs_port = GPIOF, .cs_pin = GPIO_PIN_2 };
-Bmp5_Hal_Config_t cs6 = { .hspi = &hspi2, .cs_port = GPIOF, .cs_pin = GPIO_PIN_3 };
-Bmp5_Hal_Config_t cs7 = { .hspi = &hspi2, .cs_port = GPIOF, .cs_pin = GPIO_PIN_4 };
-Bmp5_Hal_Config_t cs8 = { .hspi = &hspi2, .cs_port = GPIOF, .cs_pin = GPIO_PIN_5 };
+// 手指 2: 全部使用 hspi1
+Bmp5_Hal_Config_t cs5 = { .hspi = &hspi1, .cs_port = GPIOF, .cs_pin = SPI1_CS5_Pin };
+Bmp5_Hal_Config_t cs6 = { .hspi = &hspi1, .cs_port = GPIOF, .cs_pin = SPI1_CS6_Pin };
+Bmp5_Hal_Config_t cs7 = { .hspi = &hspi1, .cs_port = GPIOF, .cs_pin = SPI1_CS7_Pin };
+Bmp5_Hal_Config_t cs8 = { .hspi = &hspi1, .cs_port = GPIOF, .cs_pin = SPI1_CS8_Pin };
 
-//定义设备结构�?(每个传感器一�?)
+//定义设备结构体
 struct bmp5_dev dev_s1;
 struct bmp5_dev dev_s2;
 struct bmp5_dev dev_s3;
@@ -97,7 +98,8 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static int8_t set_config(struct bmp5_osr_odr_press_config *osr_odr_press_cfg, struct bmp5_dev *dev) {
+static int8_t set_config(struct bmp5_osr_odr_press_config *osr_odr_press_cfg, struct bmp5_dev *dev) 
+  {
     int8_t rslt;
     //struct bmp5_iir_config set_iir_cfg;
     rslt = bmp5_set_power_mode(BMP5_POWERMODE_STANDBY, dev);
@@ -106,10 +108,14 @@ static int8_t set_config(struct bmp5_osr_odr_press_config *osr_odr_press_cfg, st
     rslt = bmp5_get_osr_odr_press_config(osr_odr_press_cfg, dev);
     if (rslt != BMP5_OK) printf("Error: get_osr_odr failed\r\n");
   
-    osr_odr_press_cfg->odr = BMP5_ODR_100_2_HZ;
+    // 修改这里：将 100Hz 改为 240Hz (BMP5_ODR_240_HZ)
+    // 为什么是240而不200？因为BMP580没有正好200的档位
+    // 240Hz保证每次MCU来读的时候，数据都是新的值
+    osr_odr_press_cfg->odr = BMP5_ODR_240_HZ;
     osr_odr_press_cfg->press_en = BMP5_ENABLE;
-    osr_odr_press_cfg->osr_t = BMP5_OVERSAMPLING_2X;
-    osr_odr_press_cfg->osr_p = BMP5_OVERSAMPLING_8X;
+    
+    osr_odr_press_cfg->osr_t = BMP5_OVERSAMPLING_1X;
+    osr_odr_press_cfg->osr_p = BMP5_OVERSAMPLING_4X;
     rslt = bmp5_set_osr_odr_press_config(osr_odr_press_cfg, dev);
     if (rslt != BMP5_OK) printf("Error: set_osr_odr failed\r\n");
     
@@ -122,113 +128,40 @@ static int8_t set_config(struct bmp5_osr_odr_press_config *osr_odr_press_cfg, st
     rslt = bmp5_int_source_select(&int_source, dev);
     if (rslt != BMP5_OK) printf("Error: bmp5_int_source_select failed\r\n");
     
-    
     rslt = bmp5_set_power_mode(BMP5_POWERMODE_NORMAL, dev);
     if (rslt != BMP5_OK) printf("Error: set_power_mode NORMAL failed\r\n");
     
     return rslt;
 }
 
-//void I2C_Bus_Recovery(void)
-//{
-//    GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-//    HAL_I2C_DeInit(&hi2c1);
-//    
-//    __HAL_RCC_GPIOB_CLK_ENABLE();
-//    GPIO_InitStruct.Pin = GPIO_PIN_6 | GPIO_PIN_7;
-//    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
-//    GPIO_InitStruct.Pull = GPIO_PULLUP;
-//    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-//    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-//    for(int i = 0; i < 9; i++)
-//    {
-//        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_RESET); // SCL = 0
-//        HAL_Delay(1);
-//        HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_SET);   // SCL = 1
-//        HAL_Delay(1);
-//    }
-
-//    MX_I2C1_Init();
-//}
-
-/**
- * @brief  通用的 I2C 总线恢复函数
- * @param  hi2c: I2C 句柄 (比如 &hi2c1 或 &hi2c2)
- * @retval None
- * @note   这个函数会关闭 I2C，手动模拟时钟，然后重新初始化 I2C。
- */
-void I2C_Bus_Recovery(I2C_HandleTypeDef *hi2c)
+// --- I2C Scanner Function (新加的扫描器) ---
+void I2C_Scan(I2C_HandleTypeDef *hi2c)
 {
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
-    GPIO_TypeDef* SCL_Port = NULL;
-    GPIO_TypeDef* SDA_Port = NULL;
-    uint16_t SCL_Pin = 0;
-    uint16_t SDA_Pin = 0;
+    printf("\r\n--- Scanning I2C Bus... ---\r\n");
+    HAL_StatusTypeDef result;
+    uint8_t i;
+    uint8_t devices_found = 0;
 
-    // 判断是哪个I2C 获取正确的引脚
-    if (hi2c->Instance == I2C1)
+    for (i = 1; i < 128; i++)
     {
-        // I2C1 的引脚 (PB6, PB7)
-        SCL_Port = GPIOB;
-        SDA_Port = GPIOB;
-        SCL_Pin = GPIO_PIN_6;
-        SDA_Pin = GPIO_PIN_7;
-        __HAL_RCC_GPIOB_CLK_ENABLE();
-    }
-    else if (hi2c->Instance == I2C2)
-    {
-        /* * ！！！注意！！！
-         * F407 上的 I2C2 常用引脚是 PB10 (SCL) 和 PB11 (SDA)
-         * 或者 PF1 (SCL) 和 PF0 (SDA)。
-         * 请你务必检查你的 CubeMX 配置，并相应修改这里的引脚！
-         * 我这里先假设你用的是 PB10 和 PB11。 改成PF0 SDA PF1SCL
-        */
-        SCL_Port = GPIOF;
-        SDA_Port = GPIOF;
-        SCL_Pin = GPIO_PIN_1;
-        SDA_Pin = GPIO_PIN_0;
-        __HAL_RCC_GPIOB_CLK_ENABLE();
-    }
-    else
-    {
-        return; // 不支持的 I2C
-    }
-
-    // --- 2. 关键：先关闭 I2C 外设 ---
-    HAL_I2C_DeInit(hi2c);
-
-    // --- 3. 把引脚设为 GPIO 输出 (开漏) ---
-    GPIO_InitStruct.Pin = SCL_Pin | SDA_Pin;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD; // 开漏输出
-    GPIO_InitStruct.Pull = GPIO_PULLUP;         // 靠上拉电阻拉高
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    // (假设 SCL 和 SDA 在同一个 GPIO Port)
-    HAL_GPIO_Init(SCL_Port, &GPIO_InitStruct); 
-
-    // --- 4. 手动在 SCL 上发 9 个时钟 ---
-    for(int i = 0; i < 9; i++)
-    {
-        HAL_GPIO_WritePin(SCL_Port, SCL_Pin, GPIO_PIN_RESET); // SCL = 0
-        HAL_Delay(1);
-        HAL_GPIO_WritePin(SCL_Port, SCL_Pin, GPIO_PIN_SET);   // SCL = 1
-        HAL_Delay(1);
+        /* * HAL_I2C_IsDeviceReady 尝试发送地址并等待 ACK
+         * 地址需要左移1位 (7-bit address -> 8-bit read/write address)
+         * 尝试 2 次，超时 2ms
+         */
+        result = HAL_I2C_IsDeviceReady(hi2c, (uint16_t)(i << 1), 2, 2);
+        
+        if (result == HAL_OK)
+        {
+            printf("Found Device at 0x%02X (7-bit: 0x%02X)\r\n", (i << 1), i);
+            devices_found++;
+        }
     }
     
-    // (可选：发送一个 I2C 停止位)
-    HAL_GPIO_WritePin(SCL_Port, SCL_Pin, GPIO_PIN_SET);   // SCL = 1
-    HAL_GPIO_WritePin(SDA_Port, SDA_Pin, GPIO_PIN_SET);   // SDA = 1
-
-    // --- 5. 关键：重新初始化 I2C 外设 ---
-    if (hi2c->Instance == I2C1)
+    if (devices_found == 0)
     {
-        MX_I2C1_Init(); // 重新初始化 I2C1
+        printf("No I2C devices found.\r\n");
     }
-    else if (hi2c->Instance == I2C2)
-    {
-        MX_I2C2_Init(); // 重新初始化 I2C2
-    }
+    printf("--- Scan Complete ---\r\n\r\n");
 }
 
 /* USER CODE END 0 */
@@ -240,13 +173,12 @@ void I2C_Bus_Recovery(I2C_HandleTypeDef *hi2c)
 int main(void)
 {
   /* USER CODE BEGIN 1 */
-    //int8_t rslt;
   struct bmp5_osr_odr_press_config osr_cfg_s1,osr_cfg_s2, osr_cfg_s3, osr_cfg_s4;
-  struct bmp5_osr_odr_press_config osr_cfg_s5,osr_cfg_s6, osr_cfg_s7, osr_cfg_s8;
   struct bmp5_sensor_data data_s1,data_s2, data_s3, data_s4;
-  struct bmp5_sensor_data data_s5,data_s6, data_s7, data_s8;
   uint8_t int_status_s1,int_status_s2, int_status_s3, int_status_s4;
-  uint8_t int_status_s5,int_status_s6, int_status_s7, int_status_s8;
+// struct bmp5_osr_odr_press_config osr_cfg_s5,osr_cfg_s6, osr_cfg_s7, osr_cfg_s8;
+// struct bmp5_sensor_data data_s5,data_s6, data_s7, data_s8;
+// uint8_t int_status_s5,int_status_s6, int_status_s7, int_status_s8;
     
   /* USER CODE END 1 */
 
@@ -272,8 +204,9 @@ int main(void)
   MX_I2C1_Init();
   MX_SPI1_Init();
   MX_I2C2_Init();
-  MX_SPI2_Init();
   /* USER CODE BEGIN 2 */
+  
+  I2C_Scan(&hi2c1);
 
   dev_s1.read = bmp5_spi_read_hal;
   dev_s1.write = bmp5_spi_write_hal;
@@ -299,29 +232,29 @@ int main(void)
   dev_s4.intf = BMP5_SPI_INTF;
   dev_s4.intf_ptr = &cs4;
   
-  dev_s5.read = bmp5_spi_read_hal;
-  dev_s5.write = bmp5_spi_write_hal;
-  dev_s5.delay_us = bmp5_delay_us_hal;
-  dev_s5.intf = BMP5_SPI_INTF;
-  dev_s5.intf_ptr = &cs5;
-  
-  dev_s6.read = bmp5_spi_read_hal;
-  dev_s6.write = bmp5_spi_write_hal;
-  dev_s6.delay_us = bmp5_delay_us_hal;
-  dev_s6.intf = BMP5_SPI_INTF;
-  dev_s6.intf_ptr = &cs6;
-  
-  dev_s7.read = bmp5_spi_read_hal;
-  dev_s7.write = bmp5_spi_write_hal;
-  dev_s7.delay_us = bmp5_delay_us_hal;
-  dev_s7.intf = BMP5_SPI_INTF;
-  dev_s7.intf_ptr = &cs7;
-  
-  dev_s8.read = bmp5_spi_read_hal;
-  dev_s8.write = bmp5_spi_write_hal;
-  dev_s8.delay_us = bmp5_delay_us_hal;
-  dev_s8.intf = BMP5_SPI_INTF;
-  dev_s8.intf_ptr = &cs8;
+//  dev_s5.read = bmp5_spi_read_hal;
+//  dev_s5.write = bmp5_spi_write_hal;
+//  dev_s5.delay_us = bmp5_delay_us_hal;
+//  dev_s5.intf = BMP5_SPI_INTF;
+//  dev_s5.intf_ptr = &cs5;
+//  
+//  dev_s6.read = bmp5_spi_read_hal;
+//  dev_s6.write = bmp5_spi_write_hal;
+//  dev_s6.delay_us = bmp5_delay_us_hal;
+//  dev_s6.intf = BMP5_SPI_INTF;
+//  dev_s6.intf_ptr = &cs6;
+//  
+//  dev_s7.read = bmp5_spi_read_hal;
+//  dev_s7.write = bmp5_spi_write_hal;
+//  dev_s7.delay_us = bmp5_delay_us_hal;
+//  dev_s7.intf = BMP5_SPI_INTF;
+//  dev_s7.intf_ptr = &cs7;
+//  
+//  dev_s8.read = bmp5_spi_read_hal;
+//  dev_s8.write = bmp5_spi_write_hal;
+//  dev_s8.delay_us = bmp5_delay_us_hal;
+//  dev_s8.intf = BMP5_SPI_INTF;
+//  dev_s8.intf_ptr = &cs8;
 
   uint8_t soft_reset_cmd = 0xB6;
 
@@ -330,122 +263,70 @@ int main(void)
   bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs3);
   bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs4);
   
-  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs5);
-  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs6);
-  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs7);
-  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs8);
+//  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs5);
+//  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs6);
+//  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs7);
+//  bmp5_spi_write_hal(0x7E, &soft_reset_cmd, 1, &cs8);
   
   HAL_Delay(10); 
   set_config(&osr_cfg_s1, &dev_s1);
   set_config(&osr_cfg_s2, &dev_s2);
   set_config(&osr_cfg_s3, &dev_s3);
   set_config(&osr_cfg_s4, &dev_s4);
-  
-  set_config(&osr_cfg_s5, &dev_s5);
-  set_config(&osr_cfg_s6, &dev_s6);
-  set_config(&osr_cfg_s7, &dev_s7);
-  set_config(&osr_cfg_s8, &dev_s8);
-  
-  /*
-   * -----------------------------------------------------------------
-   * MPU6050 (手指 1 @ I2C1) 初始化
-   * -----------------------------------------------------------------
-   */
-  uint8_t ID1;
-  HAL_StatusTypeDef status1;
-    
-  printf("\r\n--- MPU6050 (Finger 1 @ I2C1) Test ---\r\n");
-  I2C_Bus_Recovery(&hi2c1); //调用新函数，传入 hi2c1
 
-  status1 = HAL_I2C_Mem_Read(&hi2c1, MPU6050_ADDR, MPU6050_WHO_AM_I, 
-                           I2C_MEMADD_SIZE_8BIT, &ID1, 1, 100);
-    
-  // (你的 MPU6050 地址是 0x69 / 0xD2)
-  if (status1 == HAL_OK && (ID1 == 0x68 || ID1 == 0x69))
-  {
-      printf("Read OK. ID1 = 0x%02X\r\n", ID1);
-      status1 = MPU6050_Init(&hi2c1);
-      if (status1 == HAL_OK)
-          printf("MPU6050 (Finger 1) Init OK.\r\n");
-      else
-          printf("Error: MPU6050 (Finger 1) Init Failed!\r\n");
-  }
-  else
-  {
-      printf("Error: MPU6050 (Finger 1) not found! Status=%d, ID=0x%02X\r\n", status1, ID1);
+//  set_config(&osr_cfg_s5, &dev_s5);
+//  set_config(&osr_cfg_s6, &dev_s6);
+//  set_config(&osr_cfg_s7, &dev_s7);
+//  set_config(&osr_cfg_s8, &dev_s8);
+   
+// --- MPU6050 Init ---
+  printf("Initializing MPU6050...\r\n");
+  // 尝试初始化，不管扫描结果如何，试一次
+  // 注意：如果你修改了 MPU6050_Init 里的地址，请确保和扫描结果一致
+  // 默认通常是 0xD0 (0x68 << 1)
+  if (HAL_OK == MPU6050_Init(&hi2c1)) {
+      printf("MPU6050 Init OK.\r\n");
+  } else {
+      printf("MPU6050 Init Failed!\r\n");
+      // 尝试读取 ID 看看是不是活的
+      uint8_t id = 0;
+      HAL_I2C_Mem_Read(&hi2c1, MPU6050_ADDR, MPU6050_WHO_AM_I, 1, &id, 1, 100);
+      printf("Read ID Register: 0x%02X\r\n", id);
   }
 
-  /*
-   * -----------------------------------------------------------------
-   * 新增：MPU6050 (手指 2 @ I2C2) 初始化
-   * -----------------------------------------------------------------
-   */
-  uint8_t ID2;
-  HAL_StatusTypeDef status2;
-    
-  printf("\r\n--- MPU6050 (Finger 2 @ I2C2) Test ---\r\n");
-  I2C_Bus_Recovery(&hi2c2); // ！！！调用新函数，传入 hi2c2
+//  /*
+//   * -----------------------------------------------------------------
+//   * 新增：MPU6050 (手指 2 @ I2C2) 初始化
+//   * -----------------------------------------------------------------
+//   */
+//  uint8_t ID2;
+//  HAL_StatusTypeDef status2;
+//    
+//  printf("\r\n--- MPU6050 (Finger 2 @ I2C2) Test ---\r\n");
+//  I2C_Bus_Recovery(&hi2c2); 
 
-  // (我们假设它的地址也是 0xD2)
-  status2 = HAL_I2C_Mem_Read(&hi2c2, MPU6050_ADDR, MPU6050_WHO_AM_I, 
-                           I2C_MEMADD_SIZE_8BIT, &ID2, 1, 100);
-    
-  if (status2 == HAL_OK && (ID2 == 0x68 || ID2 == 0x69))
-  {
-      printf("Read OK. ID2 = 0x%02X\r\n", ID2);
-      status2 = MPU6050_Init(&hi2c2); // ！！！传入 hi2c2 句柄
-      if (status2 == HAL_OK)
-          printf("MPU6050 (Finger 2) Init OK.\r\n");
-      else
-          printf("Error: MPU6050 (Finger 2) Init Failed!\r\n");
-  }
-  else
-  {
-      printf("Error: MPU6050 (Finger 2) not found! Status=%d, ID=0x%02X\r\n", status2, ID2);
-  }
-
-
-/*  I2C Scanner
-    printf("\r\n--- I2C Scanner Test ---\r\n");
-    
-    // 1. 恢复 I2C 总线
-    I2C_Bus_Recovery(); 
+//  // (我们假设它的地址也是 0xD2)
+//  status2 = HAL_I2C_Mem_Read(&hi2c2, MPU6050_ADDR, MPU6050_WHO_AM_I, 
+//                           I2C_MEMADD_SIZE_8BIT, &ID2, 1, 100);
+//    
+//  if (status2 == HAL_OK && (ID2 == 0x68 || ID2 == 0x69))
+//  {
+//      printf("Read OK. ID2 = 0x%02X\r\n", ID2);
+//      status2 = MPU6050_Init(&hi2c2);
+//      if (status2 == HAL_OK)
+//          printf("MPU6050 (Finger 2) Init OK.\r\n");
+//      else
+//          printf("Error: MPU6050 (Finger 2) Init Failed!\r\n");
+//  }
+//  else
+//  {
+//      printf("Error: MPU6050 (Finger 2) not found! Status=%d, ID=0x%02X\r\n", status2, ID2);
+//  }
   
-    HAL_StatusTypeDef status;
-    uint8_t found_device = 0;
-  
-    printf("Scanning I2C bus (PB6/PB7)...\r\n");
-
-    // I2C 地址是从 0 �? 127
-    for (uint8_t i = 0; i < 128; i++)
-    {
-        // HAL 库使�? 8 位地�?，所以左移一�?
-        uint8_t i2c_addr = (i << 1); 
-
-        // HAL_I2C_IsDeviceReady() 是一个专门用来�?�Ping”地�?的函�?
-        // 它只发�?�地�?，看有没有人应答 (ACK)
-        // 超时设短�?�? (10ms)
-        status = HAL_I2C_IsDeviceReady(&hi2c1, i2c_addr, 3, 10); 
-
-        if (status == HAL_OK)
-        {
-            // 找到了！
-            printf("Found device at 7-bit address: 0x%02X (8-bit address: 0x%02X)\r\n", i, i2c_addr);
-            found_device = 1;
-        }
-    }
-
-    if (found_device == 0)
-    {
-        printf("No I2C devices found on this bus.\r\n");
-        printf("Please check wiring and pull-up resistors.\r\n");
-    }
-    
-    printf("--- Scan Complete ---\r\n");
-
-    // 停在这里
-    Error_Handler();
- */
+  uint32_t last_time = 0;
+  uint32_t current_time = 0;
+  // 200Hz (5ms)
+  const uint32_t SAMPLE_PERIOD_MS = 5;
   
   
   /* USER CODE END 2 */
@@ -454,117 +335,127 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-      int8_t rslt; 
-  
-      rslt = bmp5_get_interrupt_status(&int_status_s1, &dev_s1);
-      if (rslt == BMP5_OK && (int_status_s1 & BMP5_INT_ASSERTED_DRDY))
+    current_time = HAL_GetTick(); 
+    if (current_time - last_time >= SAMPLE_PERIOD_MS)
       {
-          bmp5_get_sensor_data(&data_s1, &osr_cfg_s1, &dev_s1);
-      }
+        last_time += SAMPLE_PERIOD_MS; // 这种写法�? last_time = current_time 更精准，无累计误�? 
+        int8_t rslt; 
+        rslt = bmp5_get_interrupt_status(&int_status_s1, &dev_s1);
+        if (rslt == BMP5_OK && (int_status_s1 & BMP5_INT_ASSERTED_DRDY))
+        {
+            bmp5_get_sensor_data(&data_s1, &osr_cfg_s1, &dev_s1);
+        }
 
-      rslt = bmp5_get_interrupt_status(&int_status_s2, &dev_s2);
-      if (rslt == BMP5_OK && (int_status_s2 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s2, &osr_cfg_s2, &dev_s2);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s3, &dev_s3);
-      if (rslt == BMP5_OK && (int_status_s3 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s3, &osr_cfg_s3, &dev_s3);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s4, &dev_s4);
-      if (rslt == BMP5_OK && (int_status_s4 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s4, &osr_cfg_s4, &dev_s4);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s5, &dev_s5);
-      if (rslt == BMP5_OK && (int_status_s5 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s5, &osr_cfg_s5, &dev_s5);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s6, &dev_s6);
-      if (rslt == BMP5_OK && (int_status_s6 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s6, &osr_cfg_s6, &dev_s6);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s7, &dev_s7);
-      if (rslt == BMP5_OK && (int_status_s7 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s7, &osr_cfg_s7, &dev_s7);
-      }
-      
-      rslt = bmp5_get_interrupt_status(&int_status_s8, &dev_s8);
-      if (rslt == BMP5_OK && (int_status_s8 & BMP5_INT_ASSERTED_DRDY))
-      {
-          bmp5_get_sensor_data(&data_s8, &osr_cfg_s8, &dev_s8);
-      }
-      
-      /* --- 读取 MPU6050 (手指 1 @ I2C1) --- */
-      MPU6050_ReadAccel(&hi2c1, &ax, &ay, &az);
-      AccX_g = ax / ACCEL_SENSITIVITY;
-      AccY_g = ay / ACCEL_SENSITIVITY;
-      AccZ_g = az / ACCEL_SENSITIVITY;
-      // (如需陀螺仪，这里添加)
-      // MPU6050_ReadGyro(&hi2c1, &gx, &gy, &gz);
+        rslt = bmp5_get_interrupt_status(&int_status_s2, &dev_s2);
+        if (rslt == BMP5_OK && (int_status_s2 & BMP5_INT_ASSERTED_DRDY))
+        {
+            bmp5_get_sensor_data(&data_s2, &osr_cfg_s2, &dev_s2);
+        }
+        
+        rslt = bmp5_get_interrupt_status(&int_status_s3, &dev_s3);
+        if (rslt == BMP5_OK && (int_status_s3 & BMP5_INT_ASSERTED_DRDY))
+        {
+            bmp5_get_sensor_data(&data_s3, &osr_cfg_s3, &dev_s3);
+        }
+        
+        rslt = bmp5_get_interrupt_status(&int_status_s4, &dev_s4);
+        if (rslt == BMP5_OK && (int_status_s4 & BMP5_INT_ASSERTED_DRDY))
+        {
+            bmp5_get_sensor_data(&data_s4, &osr_cfg_s4, &dev_s4);
+        }
+        
+//        rslt = bmp5_get_interrupt_status(&int_status_s5, &dev_s5);
+//        if (rslt == BMP5_OK && (int_status_s5 & BMP5_INT_ASSERTED_DRDY))
+//        {
+//            bmp5_get_sensor_data(&data_s5, &osr_cfg_s5, &dev_s5);
+//        }
+//        
+//        rslt = bmp5_get_interrupt_status(&int_status_s6, &dev_s6);
+//        if (rslt == BMP5_OK && (int_status_s6 & BMP5_INT_ASSERTED_DRDY))
+//        {
+//            bmp5_get_sensor_data(&data_s6, &osr_cfg_s6, &dev_s6);
+//        }
+//        
+//        rslt = bmp5_get_interrupt_status(&int_status_s7, &dev_s7);
+//        if (rslt == BMP5_OK && (int_status_s7 & BMP5_INT_ASSERTED_DRDY))
+//        {
+//            bmp5_get_sensor_data(&data_s7, &osr_cfg_s7, &dev_s7);
+//        }
+//        
+//        rslt = bmp5_get_interrupt_status(&int_status_s8, &dev_s8);
+//        if (rslt == BMP5_OK && (int_status_s8 & BMP5_INT_ASSERTED_DRDY))
+//        {
+//            bmp5_get_sensor_data(&data_s8, &osr_cfg_s8, &dev_s8);
+//        }
+        
+        /* --- 读取 MPU6050 (手指 1 @ I2C1) --- */
+        if (HAL_OK == MPU6050_ReadAccel(&hi2c1, &ax, &ay, &az)) 
+        {
+          AccX_g = ax / ACCEL_SENSITIVITY;
+          AccY_g = ay / ACCEL_SENSITIVITY;
+          AccZ_g = az / ACCEL_SENSITIVITY;
+        
+        }
+        else
+        {
+          AccX_g = 0.0f; 
+          AccY_g = 0.0f; 
+          AccZ_g = 0.0f;
+        }
+        
+        if (HAL_OK == MPU6050_ReadGyro(&hi2c1, &gx, &gy, &gz)) 
+        {
+          GyroX_dps = gx / GYRO_SENSITIVITY;
+          GyroY_dps = gy / GYRO_SENSITIVITY;
+          GyroZ_dps = gz / GYRO_SENSITIVITY;        
+        }
+        else
+        {
+          GyroX_dps = 0.0f; 
+          GyroY_dps = 0.0f; 
+          GyroZ_dps = 0.0f;
+        }
 
-      /* --- 读取 MPU6050 (手指 2 @ I2C2) --- */
-      MPU6050_ReadAccel(&hi2c2, &ax2, &ay2, &az2); // ！！！使用 hi2c2
-      AccX_g2 = ax2 / ACCEL_SENSITIVITY;
-      AccY_g2 = ay2 / ACCEL_SENSITIVITY;
-      AccZ_g2 = az2 / ACCEL_SENSITIVITY;
 
-//      printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-//             data_s1.pressure,
-//             data_s2.pressure,
-//             data_s3.pressure,
-//             data_s4.pressure,
-//             AccX_g,
-//             AccY_g,
-//             AccZ_g);
-      
-//      printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-//             data_s5.pressure,
-//             data_s6.pressure,
-//             data_s7.pressure,
-//             data_s8.pressure,
-//             AccX_g,
-//             AccY_g,
-//             AccZ_g);
-
-////打印8个气压传感器数据
-//    printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-//           data_s1.pressure, // 手指 1
-//           data_s2.pressure,
-//           data_s3.pressure,
-//           data_s4.pressure,
-//           data_s5.pressure, // 手指 2
-//           data_s6.pressure,
-//           data_s7.pressure,
-//           data_s8.pressure);
-      
-      // (4 个气压 + 3 个 IMU) + (4 个气压 + 3 个 IMU)
-      printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-             data_s1.pressure, // 手指 1
-             data_s2.pressure,
-             data_s3.pressure,
-             data_s4.pressure,
-             AccX_g,
-             AccY_g,
-             AccZ_g,
-             data_s5.pressure, // 手指 2
-             data_s6.pressure,
-             data_s7.pressure,
-             data_s8.pressure,
-             AccX_g2,
-             AccY_g2,
-             AccZ_g2);
-      HAL_Delay(10);
+//        /* --- 读取 MPU6050 (手指 2 @ I2C2) --- */
+//        MPU6050_ReadAccel(&hi2c2, &ax2, &ay2, &az2); // ！！！使�? hi2c2
+//        AccX_g2 = ax2 / ACCEL_SENSITIVITY;
+//        AccY_g2 = ay2 / ACCEL_SENSITIVITY;
+//        AccZ_g2 = az2 / ACCEL_SENSITIVITY;
+//        MPU6050_ReadGyro(&hi2c2, &gx2, &gy2, &gz2); 
+//        GyroX_dps2 = gx2 / GYRO_SENSITIVITY;
+//        GyroY_dps2 = gy2 / GYRO_SENSITIVITY;
+//        GyroZ_dps2 = gz2 / GYRO_SENSITIVITY;
           
+          
+        // 格式: P1, P2, P3, P4, AccX, AccY, AccZ, GyroX, GyroY, GyroZ
+        printf("%lu,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\r\n",
+               (unsigned long)current_time,      // [0] 时间�? (关键�?)
+               data_s1.pressure,  // [1] P1
+               data_s2.pressure,  // [2] P2
+               data_s3.pressure,  // [3] P3
+               data_s4.pressure,  // [4] P4
+               AccX_g,            // [5] Ax
+               AccY_g,            // [6] Ay
+               AccZ_g,            // [7] Az
+               GyroX_dps,         // [8] Gx
+               GyroY_dps,         // [9] Gy
+               GyroZ_dps          // [10] Gz
+               );
+                        
+//          printf("%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\r\n",
+//                data_s5.pressure,
+//                data_s6.pressure,
+//                data_s7.pressure,
+//                data_s8.pressure,
+//                AccX_g2,
+//                AccY_g2,
+//                AccZ_g2,
+//                GyroX_dps2,
+//                GyroY_dps2,
+//                GyroZ_dps2
+//                );
+      }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
