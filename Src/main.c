@@ -338,7 +338,7 @@ int main(void)
     current_time = HAL_GetTick(); 
     if (current_time - last_time >= SAMPLE_PERIOD_MS)
       {
-        last_time += SAMPLE_PERIOD_MS; // 这种写法�? last_time = current_time 更精准，无累计误�? 
+        last_time += SAMPLE_PERIOD_MS;
         int8_t rslt; 
         rslt = bmp5_get_interrupt_status(&int_status_s1, &dev_s1);
         if (rslt == BMP5_OK && (int_status_s1 & BMP5_INT_ASSERTED_DRDY))
@@ -394,7 +394,6 @@ int main(void)
           AccX_g = ax / ACCEL_SENSITIVITY;
           AccY_g = ay / ACCEL_SENSITIVITY;
           AccZ_g = az / ACCEL_SENSITIVITY;
-        
         }
         else
         {
@@ -418,7 +417,7 @@ int main(void)
 
 
 //        /* --- 读取 MPU6050 (手指 2 @ I2C2) --- */
-//        MPU6050_ReadAccel(&hi2c2, &ax2, &ay2, &az2); // ！！！使�? hi2c2
+//        MPU6050_ReadAccel(&hi2c2, &ax2, &ay2, &az2);
 //        AccX_g2 = ax2 / ACCEL_SENSITIVITY;
 //        AccY_g2 = ay2 / ACCEL_SENSITIVITY;
 //        AccZ_g2 = az2 / ACCEL_SENSITIVITY;
@@ -426,21 +425,20 @@ int main(void)
 //        GyroX_dps2 = gx2 / GYRO_SENSITIVITY;
 //        GyroY_dps2 = gy2 / GYRO_SENSITIVITY;
 //        GyroZ_dps2 = gz2 / GYRO_SENSITIVITY;
-          
-          
+ 
         // 格式: P1, P2, P3, P4, AccX, AccY, AccZ, GyroX, GyroY, GyroZ
         printf("%lu,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\r\n",
-               (unsigned long)current_time,      // [0] 时间�? (关键�?)
-               data_s1.pressure,  // [1] P1
-               data_s2.pressure,  // [2] P2
-               data_s3.pressure,  // [3] P3
-               data_s4.pressure,  // [4] P4
-               AccX_g,            // [5] Ax
-               AccY_g,            // [6] Ay
-               AccZ_g,            // [7] Az
-               GyroX_dps,         // [8] Gx
-               GyroY_dps,         // [9] Gy
-               GyroZ_dps          // [10] Gz
+               (unsigned long)current_time,
+               data_s1.pressure,
+               data_s2.pressure,
+               data_s3.pressure,
+               data_s4.pressure,
+               AccX_g,
+               AccY_g,
+               AccZ_g,
+               GyroX_dps,
+               GyroY_dps,
+               GyroZ_dps
                );
                         
 //          printf("%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\r\n",
